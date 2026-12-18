@@ -1,5 +1,6 @@
 #pragma once
 #include <JuceHeader.h>
+#include <array>
 
 class KottfarsAudioProcessor : public juce::AudioProcessor
 {
@@ -33,26 +34,82 @@ public:
     void resetImpulseResponse();
 
 private:
+    struct Biquad
+    {
+        float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f;
+        float a1 = 0.0f, a2 = 0.0f;
+        float x1 = 0.0f, x2 = 0.0f;
+        float y1 = 0.0f, y2 = 0.0f;
+
+        void setCoefficients(const std::array<float, 5>& coefficients) noexcept
+        {
+            b0 = coefficients[0];
+            b1 = coefficients[1];
+            b2 = coefficients[2];
+            a1 = coefficients[3];
+            a2 = coefficients[4];
+        }
+
+        float process(float input) noexcept
+        {
+            const float output = b0 * input + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1;
+            x1 = input;
+            y2 = y1;
+            y1 = output;
+            return output;
+        }
+
+        void reset() noexcept
+        {
+            x1 = x2 = y1 = y2 = 0.0f;
+        }
+    };
+
+    struct DcBlockState
+    {
+        float previousInput = 0.0f;
+        float previousOutput = 0.0f;
+    };
+
+    struct InterstageState
+    {
+        float lowPass = 0.0f;
+        float highPassState = 0.0f;
+    };
+
     struct ChannelState
     {
-        float inputHpState1 = 0.0f;
-        float inputHpState2 = 0.0f;
-        float lowMidState = 0.0f;
-        float cabHpState1 = 0.0f;
-        float cabHpState2 = 0.0f;
-        float cabLpState1 = 0.0f;
-        float cabLpState2 = 0.0f;
-        float cabMidState = 0.0f;
+        Biquad preHighPass;
+        Biquad preMidBoost;
+        std::array<DcBlockState, 4> dcBlocks;
+        std::array<InterstageState, 3> interstage;
+        Biquad toneScoop;
+        Biquad toneThump;
+        Biquad tonePresence;
+        std::array<Biquad, 6> fallbackCab;
         float envelope = 0.0f;
-        float previous = 0.0f;
+        float gateGain = 0.0f;
         bool gateOpen = false;
     };
-    ChannelState channel[2];
+
+    std::array<ChannelState, 2> channel;
+    juce::dsp::Oversampling<float> oversampling {
+        2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
     juce::dsp::Convolution cabinetConvolution;
     std::atomic<bool> customIrEnabled{ false };
     std::atomic<bool> resetConvolutionRequested{ false };
+    juce::SmoothedValue<float> meatSmoother;
+    juce::SmoothedValue<float> outputGainSmoother;
     double sr = 44100.0;
-    float inputHpCoeff = 0.0f, lowMidCoeff = 0.0f;
-    float cabHpCoeff = 0.0f, cabLpCoeff = 0.0f, cabMidCoeff = 0.0f;
+    float interstageLowPassCoeff = 0.0f;
+    float interstageHighPassCoeff = 0.0f;
+    float dcBlockCoeff = 0.0f;
+    float gateEnvelopeAttackCoeff = 0.0f;
+    float gateEnvelopeReleaseCoeff = 0.0f;
+    float gateAttackCoeff = 0.0f;
+    float gateReleaseCoeff = 0.0f;
+    float lastMeatTarget = -1.0f;
+    float lastOutputDb = -1000.0f;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KottfarsAudioProcessor)
 };
