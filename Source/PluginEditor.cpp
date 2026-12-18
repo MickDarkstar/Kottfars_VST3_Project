@@ -1,24 +1,28 @@
 #include "PluginEditor.h"
 
-void MetalKnobLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
-    float sliderPosProportional, float rotaryStartAngle, float rotaryEndAngle, juce::Slider&)
+#ifndef JucePlugin_VersionString
+#define JucePlugin_VersionString "1.1.1"
+#endif
+
+void MetalKnobLookAndFeel::drawRotarySlider(juce::Graphics &g, int x, int y, int width, int height,
+                                            float sliderPosProportional, float rotaryStartAngle, float rotaryEndAngle, juce::Slider &)
 {
-    const float centreX = (float) x + (float) width * 0.5f;
-    const float centreY = (float) y + (float) height * 0.5f;
-    const float radius = juce::jmin((float) width, (float) height) * 0.5f;
+    const float centreX = (float)x + (float)width * 0.5f;
+    const float centreY = (float)y + (float)height * 0.5f;
+    const float radius = juce::jmin((float)width, (float)height) * 0.5f;
     const float ringRadius = radius - 5.0f;
     const float knobRadius = radius * 0.72f;
     const float angle = rotaryStartAngle + sliderPosProportional * (rotaryEndAngle - rotaryStartAngle);
 
     juce::Path track;
     track.addCentredArc(centreX, centreY, ringRadius, ringRadius, 0.0f,
-        rotaryStartAngle, rotaryEndAngle, true);
+                        rotaryStartAngle, rotaryEndAngle, true);
     g.setColour(juce::Colour(0xff38383c));
     g.strokePath(track, juce::PathStrokeType(2.0f));
 
     juce::Path activeArc;
     activeArc.addCentredArc(centreX, centreY, ringRadius, ringRadius, 0.0f,
-        rotaryStartAngle, angle, true);
+                            rotaryStartAngle, angle, true);
     g.setColour(juce::Colour(0x33ff3b1d));
     g.strokePath(activeArc, juce::PathStrokeType(9.0f));
     g.setColour(juce::Colour(0x88ff3b1d));
@@ -28,67 +32,68 @@ void MetalKnobLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int
 
     g.setColour(juce::Colour(0x55000000));
     g.fillEllipse(centreX - knobRadius, centreY - knobRadius + 3.0f,
-        knobRadius * 2.0f, knobRadius * 2.0f);
+                  knobRadius * 2.0f, knobRadius * 2.0f);
 
     juce::ColourGradient metal(juce::Colour(0xff46484c), centreX, centreY - knobRadius,
-        juce::Colour(0xff191a1c), centreX, centreY + knobRadius, false);
+                               juce::Colour(0xff191a1c), centreX, centreY + knobRadius, false);
     g.setGradientFill(metal);
     g.fillEllipse(centreX - knobRadius, centreY - knobRadius,
-        knobRadius * 2.0f, knobRadius * 2.0f);
+                  knobRadius * 2.0f, knobRadius * 2.0f);
     g.setColour(juce::Colour(0xff5a5c60));
     g.drawEllipse(centreX - knobRadius, centreY - knobRadius,
-        knobRadius * 2.0f, knobRadius * 2.0f, 1.2f);
+                  knobRadius * 2.0f, knobRadius * 2.0f, 1.2f);
     g.setColour(juce::Colour(0xff252629));
     g.drawEllipse(centreX - knobRadius + 5.0f, centreY - knobRadius + 5.0f,
-        knobRadius * 2.0f - 10.0f, knobRadius * 2.0f - 10.0f, 1.0f);
+                  knobRadius * 2.0f - 10.0f, knobRadius * 2.0f - 10.0f, 1.0f);
 
     const float indicatorInner = knobRadius * 0.40f;
     const float indicatorOuter = knobRadius * 0.78f;
     const juce::Point<float> indicatorStart(centreX + std::sin(angle) * indicatorInner,
-        centreY - std::cos(angle) * indicatorInner);
+                                            centreY - std::cos(angle) * indicatorInner);
     const juce::Point<float> indicatorEnd(centreX + std::sin(angle) * indicatorOuter,
-        centreY - std::cos(angle) * indicatorOuter);
+                                          centreY - std::cos(angle) * indicatorOuter);
     g.setColour(juce::Colour(0xfff4f1ed));
-    g.drawLine({ indicatorStart, indicatorEnd }, 2.4f);
+    g.drawLine({indicatorStart, indicatorEnd}, 2.4f);
 }
 
-KottfarsAudioProcessorEditor::KottfarsAudioProcessorEditor(KottfarsAudioProcessor& p)
+KottfarsAudioProcessorEditor::KottfarsAudioProcessorEditor(KottfarsAudioProcessor &p)
     : AudioProcessorEditor(&p), processor(p)
 {
     setSize(400, 520);
     setResizable(false, false);
 
-    auto styleLabel = [] (juce::Label& label, const juce::String& text, float fontSize,
-                          juce::Colour colour, float tracking = 0.0f)
+    auto styleLabel = [](juce::Label &label, const juce::String &text, float fontSize,
+                         juce::Colour colour, float tracking = 0.0f)
     {
         label.setText(text, juce::dontSendNotification);
         label.setJustificationType(juce::Justification::centred);
         label.setFont(juce::Font(juce::FontOptions(fontSize, juce::Font::bold))
-            .withExtraKerningFactor(tracking));
+                          .withExtraKerningFactor(tracking));
         label.setColour(juce::Label::textColourId, colour);
     };
 
     styleLabel(titleLabel, juce::String::fromUTF8("K\xc3\xb6ttf\xc3\xa4rs"),
-        24.0f, juce::Colour(0xfff0efed), 0.12f);
-    styleLabel(subtitleLabel, "HIGH GAIN / CABINET SYSTEM", 9.0f, juce::Colour(0xff99999d), 0.12f);
+               24.0f, juce::Colour(0xfff0efed), 0.12f);
+    styleLabel(subtitleLabel, "MODERN METAL AMPLIFIER", 9.0f, juce::Colour(0xff99999d), 0.12f);
     styleLabel(gainLabel, juce::String::fromUTF8("K\xc3\xb6ttfaktor"),
-        12.0f, juce::Colour(0xffd8d7d4), 0.08f);
+               12.0f, juce::Colour(0xffd8d7d4), 0.08f);
     styleLabel(gainValueLabel, "62%", 14.0f, juce::Colour(0xffff6848), 0.04f);
     styleLabel(gateLabel, "GATE", 9.0f, juce::Colour(0xffa8a8aa), 0.12f);
     styleLabel(outputLabel, "OUTPUT", 9.0f, juce::Colour(0xffa8a8aa), 0.12f);
+    styleLabel(sloganLabel, "One knob. Maximum meat.", 8.0f, juce::Colour(0xffb6a09a), 0.03f);
     styleLabel(irStatusLabel, "BUILT-IN CAB", 8.0f, juce::Colour(0xff929296), 0.06f);
     styleLabel(versionLabel, juce::String("VERSION ") + JucePlugin_VersionString,
-        8.0f, juce::Colour(0xff77777b), 0.04f);
+               8.0f, juce::Colour(0xff77777b), 0.04f);
     irStatusLabel.setMinimumHorizontalScale(0.65f);
 
-    for (auto* label : { &titleLabel, &subtitleLabel, &gainLabel, &gainValueLabel,
-                         &gateLabel, &outputLabel, &irStatusLabel, &versionLabel })
+    for (auto *label : {&titleLabel, &subtitleLabel, &gainLabel, &gainValueLabel,
+                        &gateLabel, &outputLabel, &sloganLabel, &irStatusLabel, &versionLabel})
         addAndMakeVisible(*label);
 
     meatSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
     meatSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
     meatSlider.setRotaryParameters(juce::MathConstants<float>::pi * 1.25f,
-        juce::MathConstants<float>::pi * 2.75f, true);
+                                   juce::MathConstants<float>::pi * 2.75f, true);
     meatSlider.setLookAndFeel(&metalLookAndFeel);
     addAndMakeVisible(meatSlider);
 
@@ -100,7 +105,7 @@ KottfarsAudioProcessorEditor::KottfarsAudioProcessorEditor(KottfarsAudioProcesso
     outputSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
     outputSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
     outputSlider.setRotaryParameters(juce::MathConstants<float>::pi * 1.25f,
-        juce::MathConstants<float>::pi * 2.75f, true);
+                                     juce::MathConstants<float>::pi * 2.75f, true);
     outputSlider.setLookAndFeel(&metalLookAndFeel);
     addAndMakeVisible(outputSlider);
 
@@ -114,11 +119,11 @@ KottfarsAudioProcessorEditor::KottfarsAudioProcessorEditor(KottfarsAudioProcesso
     meatSlider.onValueChange = [this]
     {
         gainValueLabel.setText(juce::String(juce::roundToInt(meatSlider.getValue() * 100.0)) + "%",
-            juce::dontSendNotification);
+                               juce::dontSendNotification);
     };
     meatSlider.onValueChange();
 
-    for (auto* button : { &loadIrButton, &resetIrButton })
+    for (auto *button : {&loadIrButton, &resetIrButton, &bypassCabButton})
     {
         button->setColour(juce::TextButton::buttonColourId, juce::Colour(0xff252629));
         button->setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff38393d));
@@ -127,11 +132,17 @@ KottfarsAudioProcessorEditor::KottfarsAudioProcessorEditor(KottfarsAudioProcesso
         button->setMouseCursor(juce::MouseCursor::PointingHandCursor);
         addAndMakeVisible(*button);
     }
-    loadIrButton.onClick = [this] { openIrChooser(); };
+    loadIrButton.onClick = [this]
+    { openIrChooser(); };
     resetIrButton.onClick = [this]
     {
         processor.resetImpulseResponse();
-        irStatusLabel.setText("BUILT-IN CAB", juce::dontSendNotification);
+        irStatusLabel.setText("MEGABITE", juce::dontSendNotification);
+    };
+    bypassCabButton.onClick = [this]
+    {
+        processor.disableCabinet();
+        irStatusLabel.setText("CAB BYPASSED", juce::dontSendNotification);
     };
 }
 
@@ -148,7 +159,7 @@ void KottfarsAudioProcessorEditor::openIrChooser()
     juce::Component::SafePointer<KottfarsAudioProcessorEditor> safeThis(this);
     fileChooser->launchAsync(
         juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-        [safeThis] (const juce::FileChooser& chooser)
+        [safeThis](const juce::FileChooser &chooser)
         {
             if (safeThis == nullptr)
                 return;
@@ -165,7 +176,7 @@ void KottfarsAudioProcessorEditor::openIrChooser()
         });
 }
 
-void KottfarsAudioProcessorEditor::paint(juce::Graphics& g)
+void KottfarsAudioProcessorEditor::paint(juce::Graphics &g)
 {
     g.fillAll(juce::Colour(0xff161618));
     g.setColour(juce::Colour(0xff343539));
@@ -179,6 +190,7 @@ void KottfarsAudioProcessorEditor::resized()
 {
     titleLabel.setBounds(24, 25, 352, 30);
     subtitleLabel.setBounds(24, 57, 352, 17);
+    sloganLabel.setBounds(24, 74, 352, 14);
     meatSlider.setBounds(90, 91, 220, 220);
     gainLabel.setBounds(24, 316, 352, 18);
     gainValueLabel.setBounds(24, 337, 352, 22);
@@ -187,7 +199,8 @@ void KottfarsAudioProcessorEditor::resized()
     gateSlider.setBounds(24, 420, 124, 36);
     outputSlider.setBounds(157, 415, 88, 88);
     loadIrButton.setBounds(257, 417, 119, 32);
-    resetIrButton.setBounds(257, 457, 119, 27);
-    irStatusLabel.setBounds(252, 486, 129, 18);
+    resetIrButton.setBounds(257, 449, 119, 27);
+    bypassCabButton.setBounds(257, 481, 119, 27);
+    irStatusLabel.setBounds(252, 510, 129, 16);
     versionLabel.setBounds(20, 486, 120, 18);
 }

@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "BinaryData.h"
 #include <cmath>
 
 namespace
@@ -102,6 +103,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout KottfarsAudioProcessor::crea
         "gate", "Gate", juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.75f));
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         "output", "Output", juce::NormalisableRange<float>(-24.0f, 6.0f, 0.1f), -4.9f));
+    layout.add(std::make_unique<juce::AudioParameterChoice>(
+        "cab", "Cabinet", juce::StringArray{"Megabite", "Load IR", "Bypass"}, 0));
     return layout;
 }
 
@@ -116,13 +119,33 @@ bool KottfarsAudioProcessor::loadImpulseResponse(const juce::File &file)
                                            0,
                                            juce::dsp::Convolution::Normalise::yes);
     resetConvolutionRequested.store(true, std::memory_order_release);
-    customIrEnabled.store(true, std::memory_order_release);
+    if (auto *cabParameter = parameters.getParameter("cab"); cabParameter != nullptr)
+        cabParameter->setValueNotifyingHost(0.5f);
     return true;
 }
 
 void KottfarsAudioProcessor::resetImpulseResponse()
 {
-    customIrEnabled.store(false, std::memory_order_release);
+    if (auto *cabParameter = parameters.getParameter("cab"); cabParameter != nullptr)
+        cabParameter->setValueNotifyingHost(0.0f);
+    int defaultIrSize = 0;
+    if (const char *defaultIrData = BinaryData::getNamedResource("Megabite-IR.wav", defaultIrSize);
+        defaultIrData != nullptr && defaultIrSize > 0)
+    {
+        cabinetConvolution.loadImpulseResponse(defaultIrData,
+                                               static_cast<size_t>(defaultIrSize),
+                                               juce::dsp::Convolution::Stereo::yes,
+                                               juce::dsp::Convolution::Trim::yes,
+                                               0,
+                                               juce::dsp::Convolution::Normalise::yes);
+    }
+    resetConvolutionRequested.store(true, std::memory_order_release);
+}
+
+void KottfarsAudioProcessor::disableCabinet()
+{
+    if (auto *cabParameter = parameters.getParameter("cab"); cabParameter != nullptr)
+        cabParameter->setValueNotifyingHost(1.0f);
     resetConvolutionRequested.store(true, std::memory_order_release);
 }
 
@@ -144,6 +167,19 @@ void KottfarsAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     oversampling.reset();
     setLatencySamples(juce::roundToInt(oversampling.getLatencyInSamples()));
     cabinetConvolution.prepare(specification);
+
+    int defaultIrSize = 0;
+    if (const char *defaultIrData = BinaryData::getNamedResource("Megabite-IR.wav", defaultIrSize);
+        defaultIrData != nullptr && defaultIrSize > 0)
+    {
+        cabinetConvolution.loadImpulseResponse(defaultIrData,
+                                               static_cast<size_t>(defaultIrSize),
+                                               juce::dsp::Convolution::Stereo::yes,
+                                               juce::dsp::Convolution::Trim::yes,
+                                               0,
+                                               juce::dsp::Convolution::Normalise::yes);
+        defaultIrLoaded = true;
+    }
 
     const auto oversampledRate = sampleRate * static_cast<double>(oversampling.getOversamplingFactor());
     interstageLowPassCoeff = 1.0f - std::exp(-2.0f * static_cast<float>(pi) * 5500.0f / static_cast<float>(oversampledRate));
@@ -192,7 +228,9 @@ void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce
     const float meatTarget = parameters.getRawParameterValue("meat")->load();
     const float gateAmount = parameters.getRawParameterValue("gate")->load();
     const float outputDb = parameters.getRawParameterValue("output")->load();
-    const bool useCustomIr = customIrEnabled.load(std::memory_order_acquire);
+    const int cabChoice = juce::jlimit(0, 2,
+                                       juce::roundToInt(parameters.getParameter("cab")->getValue() * 2.0f));
+    const bool cabConvolutionEnabled = cabChoice != 2;
 
     if (meatTarget != lastMeatTarget)
     {
@@ -304,15 +342,14 @@ void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce
             value = state.toneThump.process(value);
             value = state.tonePresence.process(value);
 
-            if (!useCustomIr)
-                for (auto &filter : state.fallbackCab)
-                    value = filter.process(value);
+            // The bundled Megabite IR and custom IRs replace the algorithmic cab.
+            // Only cab bypass mode returns the post-EQ preamp directly.
 
             samples[i] = value;
         }
     }
 
-    if (useCustomIr)
+    if (cabConvolutionEnabled)
     {
         juce::dsp::AudioBlock<float> block(buffer);
         juce::dsp::ProcessContextReplacing<float> context(block);

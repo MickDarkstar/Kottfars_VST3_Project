@@ -5,21 +5,21 @@
 class MetalKnobLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    void drawRotarySlider(juce::Graphics&, int x, int y, int width, int height,
-        float sliderPosProportional, float rotaryStartAngle, float rotaryEndAngle,
-        juce::Slider&) override;
+    void drawRotarySlider(juce::Graphics &, int x, int y, int width, int height,
+                          float sliderPosProportional, float rotaryStartAngle, float rotaryEndAngle,
+                          juce::Slider &) override;
 };
 
 class KottfarsAudioProcessorEditor : public juce::AudioProcessorEditor
 {
 public:
-    explicit KottfarsAudioProcessorEditor(KottfarsAudioProcessor&);
+    explicit KottfarsAudioProcessorEditor(KottfarsAudioProcessor &);
     ~KottfarsAudioProcessorEditor() override;
-    void paint(juce::Graphics&) override;
+    void paint(juce::Graphics &) override;
     void resized() override;
 
 private:
-    KottfarsAudioProcessor& processor;
+    KottfarsAudioProcessor &processor;
     MetalKnobLookAndFeel metalLookAndFeel;
     juce::Slider meatSlider;
     juce::Slider gateSlider;
@@ -30,10 +30,12 @@ private:
     juce::Label gainValueLabel;
     juce::Label gateLabel;
     juce::Label outputLabel;
+    juce::Label sloganLabel;
     juce::Label irStatusLabel;
     juce::Label versionLabel;
-    juce::TextButton loadIrButton { "LOAD IR" };
-    juce::TextButton resetIrButton { "RESET IR" };
+    juce::TextButton loadIrButton{"LOAD IR"};
+    juce::TextButton resetIrButton{"RESET IR"};
+    juce::TextButton bypassCabButton{"CAB BYPASS"};
     std::unique_ptr<juce::FileChooser> fileChooser;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> meatAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gateAttachment;

@@ -10,10 +10,10 @@ public:
 
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
-    bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
-    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    bool isBusesLayoutSupported(const BusesLayout &layouts) const override;
+    void processBlock(juce::AudioBuffer<float> &, juce::MidiBuffer &) override;
 
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor *createEditor() override;
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return juce::String::fromUTF8("K\xc3\xb6ttf\xc3\xa4rs"); }
     bool acceptsMidi() const override { return false; }
@@ -24,14 +24,15 @@ public:
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram(int) override {}
     const juce::String getProgramName(int) override { return {}; }
-    void changeProgramName(int, const juce::String&) override {}
-    void getStateInformation(juce::MemoryBlock&) override;
-    void setStateInformation(const void*, int) override;
+    void changeProgramName(int, const juce::String &) override {}
+    void getStateInformation(juce::MemoryBlock &) override;
+    void setStateInformation(const void *, int) override;
 
     juce::AudioProcessorValueTreeState parameters;
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
-    bool loadImpulseResponse(const juce::File& file);
+    bool loadImpulseResponse(const juce::File &file);
     void resetImpulseResponse();
+    void disableCabinet();
 
 private:
     struct Biquad
@@ -41,7 +42,7 @@ private:
         float x1 = 0.0f, x2 = 0.0f;
         float y1 = 0.0f, y2 = 0.0f;
 
-        void setCoefficients(const std::array<float, 5>& coefficients) noexcept
+        void setCoefficients(const std::array<float, 5> &coefficients) noexcept
         {
             b0 = coefficients[0];
             b1 = coefficients[1];
@@ -94,11 +95,11 @@ private:
     };
 
     std::array<ChannelState, 2> channel;
-    juce::dsp::Oversampling<float> oversampling {
-        2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
+    juce::dsp::Oversampling<float> oversampling{
+        2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true};
     juce::dsp::Convolution cabinetConvolution;
-    std::atomic<bool> customIrEnabled{ false };
-    std::atomic<bool> resetConvolutionRequested{ false };
+    std::atomic<bool> resetConvolutionRequested{false};
+    bool defaultIrLoaded{false};
     juce::SmoothedValue<float> meatSmoother;
     juce::SmoothedValue<float> outputGainSmoother;
     double sr = 44100.0;

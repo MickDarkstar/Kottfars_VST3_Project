@@ -26,6 +26,9 @@ juce_add_plugin(Kottfars
 
 juce_generate_juce_header(Kottfars)
 
+juce_add_binary_data(KottfarsData SOURCES
+    Source/Assets/Megabite-IR.wav)
+
 target_sources(Kottfars PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp)
@@ -40,6 +43,7 @@ target_compile_options(Kottfars PRIVATE
     "$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
 
 target_link_libraries(Kottfars PRIVATE
+    KottfarsData
     juce::juce_audio_utils
     juce::juce_dsp
     juce::juce_recommended_config_flags
