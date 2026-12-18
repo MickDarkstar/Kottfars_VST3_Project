@@ -68,6 +68,29 @@ namespace
                                      2.0 * ((amplitude - 1.0) - (amplitude + 1.0) * cosine),
                                      (amplitude + 1.0) - (amplitude - 1.0) * cosine - beta);
     }
+    void loadBundledMegabiteIr(juce::dsp::Convolution &convolution)
+    {
+        for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
+        {
+            const juce::String originalName(BinaryData::originalFilenames[i]);
+            if (originalName.containsIgnoreCase("Megabite") && originalName.endsWithIgnoreCase(".wav"))
+            {
+                int dataSize = 0;
+                if (const char *data = BinaryData::getNamedResource(BinaryData::namedResourceList[i], dataSize);
+                    data != nullptr && dataSize > 0)
+                {
+                    convolution.loadImpulseResponse(data,
+                                                    static_cast<size_t>(dataSize),
+                                                    juce::dsp::Convolution::Stereo::yes,
+                                                    juce::dsp::Convolution::Trim::yes,
+                                                    0,
+                                                    juce::dsp::Convolution::Normalise::yes);
+                    return;
+                }
+            }
+        }
+    }
+
 }
 
 KottfarsAudioProcessor::KottfarsAudioProcessor()
@@ -118,17 +141,8 @@ void KottfarsAudioProcessor::resetImpulseResponse()
 {
     if (auto *cabParameter = parameters.getParameter("cab"); cabParameter != nullptr)
         cabParameter->setValueNotifyingHost(0.0f);
-    int defaultIrSize = 0;
-    if (const char *defaultIrData = BinaryData::getNamedResource("Megabite-IR.wav", defaultIrSize);
-        defaultIrData != nullptr && defaultIrSize > 0)
-    {
-        cabinetConvolution.loadImpulseResponse(defaultIrData,
-                                               static_cast<size_t>(defaultIrSize),
-                                               juce::dsp::Convolution::Stereo::yes,
-                                               juce::dsp::Convolution::Trim::yes,
-                                               0,
-                                               juce::dsp::Convolution::Normalise::yes);
-    }
+
+    loadBundledMegabiteIr(cabinetConvolution);
     resetConvolutionRequested.store(true, std::memory_order_release);
 }
 
@@ -158,18 +172,8 @@ void KottfarsAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     setLatencySamples(juce::roundToInt(oversampling.getLatencyInSamples()));
     cabinetConvolution.prepare(specification);
 
-    int defaultIrSize = 0;
-    if (const char *defaultIrData = BinaryData::getNamedResource("Megabite-IR.wav", defaultIrSize);
-        defaultIrData != nullptr && defaultIrSize > 0)
-    {
-        cabinetConvolution.loadImpulseResponse(defaultIrData,
-                                               static_cast<size_t>(defaultIrSize),
-                                               juce::dsp::Convolution::Stereo::yes,
-                                               juce::dsp::Convolution::Trim::yes,
-                                               0,
-                                               juce::dsp::Convolution::Normalise::yes);
-        defaultIrLoaded = true;
-    }
+    loadBundledMegabiteIr(cabinetConvolution);
+    defaultIrLoaded = true;
 
     const auto oversampledRate = sampleRate * static_cast<double>(oversampling.getOversamplingFactor());
 

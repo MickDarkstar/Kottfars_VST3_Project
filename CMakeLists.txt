@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Kottfars VERSION 1.1.1)
+project(Kottfars VERSION 1.3.4)
 
 include(FetchContent)
 FetchContent_Declare(JUCE

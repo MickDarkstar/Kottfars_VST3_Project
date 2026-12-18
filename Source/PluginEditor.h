@@ -16,6 +16,8 @@ public:
     explicit KottfarsAudioProcessorEditor(KottfarsAudioProcessor &);
     ~KottfarsAudioProcessorEditor() override;
     void paint(juce::Graphics &) override;
+    void paintOverChildren(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
     void resized() override;
 
 private:
@@ -36,6 +38,8 @@ private:
     juce::TextButton loadIrButton{"LOAD IR"};
     juce::TextButton resetIrButton{"RESET IR"};
     juce::TextButton bypassCabButton{"CAB BYPASS"};
+    juce::TextButton aboutButton{"?"};
+    bool aboutOverlayVisible = false;
     std::unique_ptr<juce::FileChooser> fileChooser;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> meatAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gateAttachment;

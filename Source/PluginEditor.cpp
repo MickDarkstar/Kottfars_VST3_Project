@@ -144,6 +144,17 @@ KottfarsAudioProcessorEditor::KottfarsAudioProcessorEditor(KottfarsAudioProcesso
         processor.disableCabinet();
         irStatusLabel.setText("CAB BYPASSED", juce::dontSendNotification);
     };
+    aboutButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff252629));
+    aboutButton.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff38393d));
+    aboutButton.setColour(juce::TextButton::textColourOffId, juce::Colour(0xffa8a8aa));
+    aboutButton.setColour(juce::TextButton::textColourOnId, juce::Colour(0xffff6848));
+    aboutButton.setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    aboutButton.onClick = [this]
+    {
+        aboutOverlayVisible = !aboutOverlayVisible;
+        repaint();
+    };
+    addAndMakeVisible(aboutButton);
 }
 
 KottfarsAudioProcessorEditor::~KottfarsAudioProcessorEditor()
@@ -202,5 +213,56 @@ void KottfarsAudioProcessorEditor::resized()
     resetIrButton.setBounds(257, 449, 119, 27);
     bypassCabButton.setBounds(257, 481, 119, 27);
     irStatusLabel.setBounds(252, 510, 129, 16);
+    aboutButton.setBounds(354, 18, 26, 22);
     versionLabel.setBounds(20, 486, 120, 18);
+}
+
+void KottfarsAudioProcessorEditor::paintOverChildren(juce::Graphics &g)
+{
+    if (!aboutOverlayVisible)
+        return;
+
+    // Dim background
+    g.fillAll(juce::Colour(0xcc0d0d0f));
+
+    // Centered dark metal card
+    const auto card = getLocalBounds().toFloat().reduced(42.0f, 135.0f);
+    g.setColour(juce::Colour(0xff1b1c1f));
+    g.fillRoundedRectangle(card, 10.0f);
+    g.setColour(juce::Colour(0xffff3b1d));
+    g.drawRoundedRectangle(card, 10.0f, 1.4f);
+
+    g.setColour(juce::Colour(0xfff0efed));
+    g.setFont(juce::Font(juce::FontOptions(22.0f, juce::Font::bold)).withExtraKerningFactor(0.10f));
+    g.drawText(juce::String::fromUTF8("K\xc3\xb6ttf\xc3\xa4rs"),
+               card.withTrimmedTop(24.0f).removeFromTop(28.0f), juce::Justification::centred);
+
+    g.setColour(juce::Colour(0xffff6848));
+    g.setFont(juce::Font(juce::FontOptions(13.0f, juce::Font::bold)).withExtraKerningFactor(0.08f));
+    g.drawText("FEHRM AUDIO",
+               card.withTrimmedTop(64.0f).removeFromTop(22.0f), juce::Justification::centred);
+
+    g.setColour(juce::Colour(0xffd8d7d4));
+    g.setFont(juce::Font(juce::FontOptions(12.0f, juce::Font::plain)));
+    g.drawText("Created by BjazzZ",
+               card.withTrimmedTop(90.0f).removeFromTop(20.0f), juce::Justification::centred);
+
+    g.setColour(juce::Colour(0xff88888c));
+    g.setFont(juce::Font(juce::FontOptions(10.0f, juce::Font::plain)));
+    g.drawText(juce::String("Version ") + JucePlugin_VersionString + "  |  VST3 / Standalone",
+               card.withTrimmedTop(122.0f).removeFromTop(18.0f), juce::Justification::centred);
+
+    g.setColour(juce::Colour(0xff66666a));
+    g.setFont(juce::Font(juce::FontOptions(9.5f, juce::Font::plain)));
+    g.drawText("Click anywhere to close",
+               card.withTrimmedBottom(16.0f).removeFromBottom(16.0f), juce::Justification::centred);
+}
+
+void KottfarsAudioProcessorEditor::mouseDown(const juce::MouseEvent &)
+{
+    if (aboutOverlayVisible)
+    {
+        aboutOverlayVisible = false;
+        repaint();
+    }
 }
