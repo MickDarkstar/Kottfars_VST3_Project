@@ -84,11 +84,20 @@ private:
         Biquad preHighPass;
         Biquad preMidBoost;
         std::array<DcBlockState, 4> dcBlocks;
-        std::array<InterstageState, 3> interstage;
+        // Modern metal: improved interstage with 6-band impedance simulation
+        std::array<InterstageState, 6> interstage;
         Biquad toneScoop;
         Biquad toneThump;
         Biquad tonePresence;
-        std::array<Biquad, 6> fallbackCab;
+        // Modern metal: multi-stage saturation chain with even/odd harmonic balance
+        struct DistortionStage {
+            float drive;
+            float mix;
+        };
+        std::array<DistortionStage, 3> distortionStages;
+        // Enhanced cabinet simulation with frequency-shaping filters
+        Biquad cabHighPass;
+        Biquad cabLowPass;
         float envelope = 0.0f;
         float gateGain = 0.0f;
         bool gateOpen = false;

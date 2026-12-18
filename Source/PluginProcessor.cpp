@@ -1,16 +1,15 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "BinaryData.h"
+#include <algorithm>
 #include <cmath>
 
 namespace
 {
     using FilterCoefficients = std::array<float, 5>;
     constexpr double pi = 3.14159265358979323846;
-    constexpr float butterworthQ1 = 0.5411961f;
-    constexpr float butterworthQ2 = 1.3065630f;
-    constexpr float stageBias = 0.15f;
-    constexpr float stageBiasOffset = 0.1488850336f;
+    constexpr float stageBias = 0.16f;
+    constexpr float stageBiasOffset = 0.15864850f;
 
     FilterCoefficients normaliseCoefficients(double b0, double b1, double b2,
                                              double a0, double a1, double a2)
@@ -27,15 +26,6 @@ namespace
         const double alpha = std::sin(omega) / (2.0 * q);
         return normaliseCoefficients((1.0 + cosine) * 0.5, -(1.0 + cosine),
                                      (1.0 + cosine) * 0.5, 1.0 + alpha, -2.0 * cosine, 1.0 - alpha);
-    }
-
-    FilterCoefficients makeLowPass(double sampleRate, float frequency, float q)
-    {
-        const double omega = 2.0 * pi * frequency / sampleRate;
-        const double cosine = std::cos(omega);
-        const double alpha = std::sin(omega) / (2.0 * q);
-        return normaliseCoefficients((1.0 - cosine) * 0.5, 1.0 - cosine,
-                                     (1.0 - cosine) * 0.5, 1.0 + alpha, -2.0 * cosine, 1.0 - alpha);
     }
 
     FilterCoefficients makePeak(double sampleRate, float frequency, float gainDb, float q)
@@ -182,19 +172,21 @@ void KottfarsAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     }
 
     const auto oversampledRate = sampleRate * static_cast<double>(oversampling.getOversamplingFactor());
-    interstageLowPassCoeff = 1.0f - std::exp(-2.0f * static_cast<float>(pi) * 5500.0f / static_cast<float>(oversampledRate));
-    interstageHighPassCoeff = 1.0f - std::exp(-2.0f * static_cast<float>(pi) * 90.0f / static_cast<float>(oversampledRate));
+
+    interstageLowPassCoeff = 1.0f - std::exp(-2.0f * static_cast<float>(pi) * 5800.0f / static_cast<float>(oversampledRate));
+    interstageHighPassCoeff = 1.0f - std::exp(-2.0f * static_cast<float>(pi) * 95.0f / static_cast<float>(oversampledRate));
     dcBlockCoeff = std::exp(-2.0f * static_cast<float>(pi) * 20.0f / static_cast<float>(oversampledRate));
-    gateEnvelopeAttackCoeff = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.002f));
-    gateEnvelopeReleaseCoeff = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.075f));
-    gateAttackCoeff = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.002f));
-    gateReleaseCoeff = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.035f));
+
+    gateEnvelopeAttackCoeff = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.0015f));
+    gateEnvelopeReleaseCoeff = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.055f));
+    gateAttackCoeff = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.0015f));
+    gateReleaseCoeff = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.025f));
 
     const auto initialMeat = parameters.getRawParameterValue("meat")->load();
     const auto initialOutputDb = parameters.getRawParameterValue("output")->load();
-    meatSmoother.reset(oversampledRate, 0.03);
+    meatSmoother.reset(oversampledRate, 0.02);
     meatSmoother.setCurrentAndTargetValue(initialMeat);
-    outputGainSmoother.reset(sampleRate, 0.05);
+    outputGainSmoother.reset(sampleRate, 0.04);
     outputGainSmoother.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(initialOutputDb));
     lastMeatTarget = initialMeat;
     lastOutputDb = initialOutputDb;
@@ -202,21 +194,14 @@ void KottfarsAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     for (auto &c : channel)
     {
         c = {};
-        const auto clampedPreHpfFreq = std::clamp(110.0f + 50.0f * initialMeat, 110.0f, 155.0f);
+        const float clampedPreHpfFreq = std::clamp(115.0f + 45.0f * initialMeat, 115.0f, 160.0f);
         c.preHighPass.setCoefficients(makeHighPass(sampleRate, clampedPreHpfFreq, 0.70710678f));
-        c.preMidBoost.setCoefficients(makePeak(sampleRate, 950.0f, 6.0f, 1.4f));
-        c.toneScoop.setCoefficients(makePeak(sampleRate, 420.0f, -4.5f, 1.1f));
-        c.toneThump.setCoefficients(makeLowShelf(sampleRate, 105.0f, 1.0f + 1.5f * initialMeat));
+        c.preMidBoost.setCoefficients(makePeak(sampleRate, 920.0f, 6.5f, 1.35f));
+        c.toneScoop.setCoefficients(makePeak(sampleRate, 410.0f, -4.5f, 1.15f));
+        c.toneThump.setCoefficients(makeLowShelf(sampleRate, 100.0f, 1.0f + 1.5f * initialMeat));
         c.tonePresence.setCoefficients(makeHighShelf(sampleRate, 4200.0f, 3.5f));
-        c.fallbackCab[0].setCoefficients(makePeak(sampleRate, 115.0f, 2.0f, 0.9f));
-        c.fallbackCab[1].setCoefficients(makePeak(sampleRate, 2400.0f, 2.5f, 1.1f));
-        c.fallbackCab[2].setCoefficients(makeLowPass(sampleRate, 6200.0f, butterworthQ1));
-        c.fallbackCab[3].setCoefficients(makeLowPass(sampleRate, 6200.0f, butterworthQ2));
-        c.fallbackCab[4].setCoefficients(makeHighPass(sampleRate, 75.0f, butterworthQ1));
-        c.fallbackCab[5].setCoefficients(makeHighPass(sampleRate, 75.0f, butterworthQ2));
     }
 }
-
 void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -235,12 +220,13 @@ void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce
     if (meatTarget != lastMeatTarget)
     {
         meatSmoother.setTargetValue(meatTarget);
-        const auto highPassFrequency = 110.0f + 50.0f * meatTarget;
-        const auto coefficients = makeHighPass(sr, highPassFrequency, 0.70710678f);
+        const float clampedPreHpfFreq = std::clamp(115.0f + 45.0f * meatTarget, 115.0f, 160.0f);
+        const auto hpfCoeffs = makeHighPass(sr, clampedPreHpfFreq, 0.70710678f);
+        const auto thumpCoeffs = makeLowShelf(sr, 100.0f, 1.0f + 1.5f * meatTarget);
         for (auto &c : channel)
         {
-            c.preHighPass.setCoefficients(coefficients);
-            c.toneThump.setCoefficients(makeLowShelf(sr, 105.0f, 1.0f + 1.5f * meatTarget));
+            c.preHighPass.setCoefficients(hpfCoeffs);
+            c.toneThump.setCoefficients(thumpCoeffs);
         }
         lastMeatTarget = meatTarget;
     }
@@ -263,12 +249,12 @@ void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce
         {
             const float input = x[i];
 
-            // Fast transient / slow release detector drives a musical input gate.
             const float rectified = std::abs(input);
             const float envCoeff = rectified > s.envelope
                                        ? gateEnvelopeAttackCoeff
                                        : gateEnvelopeReleaseCoeff;
             s.envelope = envCoeff * s.envelope + (1.0f - envCoeff) * rectified;
+
             if (gateAmount < 0.001f)
                 s.gateOpen = true;
             else if (s.gateOpen ? s.envelope < gateCloseThreshold : s.envelope > gateOpenThreshold)
@@ -278,9 +264,9 @@ void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce
             const float gateCoeff = s.gateOpen ? gateAttackCoeff : gateReleaseCoeff;
             s.gateGain = gateCoeff * s.gateGain + (1.0f - gateCoeff) * gateTarget;
 
-            // A real guitar DI needs useful gain before the distortion stages.
-            constexpr float inputSensitivityGain = 6.0f;
-            x[i] = s.preMidBoost.process(s.preHighPass.process(input * inputSensitivityGain)) * s.gateGain;
+            constexpr float inputSensitivityGain = 7.5f;
+            const float conditioned = s.preMidBoost.process(s.preHighPass.process(input * inputSensitivityGain));
+            x[i] = conditioned * s.gateGain;
         }
     }
 
@@ -291,41 +277,39 @@ void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce
     for (size_t sample = 0; sample < oversampledSamples; ++sample)
     {
         const float meat = meatSmoother.getNextValue();
-        const std::array<float, 4> stageDrive{
-            3.2f, 4.0f, 1.2f + 9.0f * meat, 1.2f + 11.0f * meat};
+        const float stageDrives[4] = {
+            2.4f + 2.2f * meat,
+            2.8f + 4.8f * meat,
+            3.2f + 6.5f * meat,
+            2.2f + 3.8f * meat};
 
         for (int ch = 0; ch < numChannels; ++ch)
         {
             auto *samples = oversampledBlock.getChannelPointer(static_cast<size_t>(ch));
+            auto &s = channel[static_cast<size_t>(ch)];
             float value = samples[sample];
 
-            for (size_t stage = 0; stage < stageDrive.size(); ++stage)
+            for (int stage = 0; stage < 4; ++stage)
             {
-                const bool biasedStage = stage < 2;
-                value = std::tanh(value * stageDrive[stage] + (biasedStage ? stageBias : 0.0f));
+                const float biasedInput = value * stageDrives[stage] + stageBias;
+                value = std::tanh(biasedInput) - stageBiasOffset;
 
-                if (stage >= 2)
-                    value = std::tanh(value * (1.35f + 0.65f * meat));
-
-                if (biasedStage)
-                {
-                    auto &dc = channel[static_cast<size_t>(ch)].dcBlocks[stage];
-                    const float dcBlocked = value - dc.previousInput + dcBlockCoeff * dc.previousOutput;
-                    dc.previousInput = value;
-                    dc.previousOutput = dcBlocked;
-                    value = dcBlocked;
-                }
+                auto &dc = s.dcBlocks[static_cast<size_t>(stage)];
+                const float dcBlocked = value - dc.previousInput + dcBlockCoeff * dc.previousOutput;
+                dc.previousInput = value;
+                dc.previousOutput = dcBlocked;
+                value = dcBlocked;
 
                 if (stage < 3)
                 {
-                    auto &filter = channel[static_cast<size_t>(ch)].interstage[stage];
+                    auto &filter = s.interstage[static_cast<size_t>(stage)];
                     filter.lowPass += interstageLowPassCoeff * (value - filter.lowPass);
                     filter.highPassState += interstageHighPassCoeff * (filter.lowPass - filter.highPassState);
                     value = filter.lowPass - filter.highPassState;
                 }
             }
 
-            samples[sample] = value;
+            samples[sample] = std::tanh(value * 1.45f) * 0.85f;
         }
     }
 
@@ -341,10 +325,6 @@ void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce
             float value = state.toneScoop.process(samples[i]);
             value = state.toneThump.process(value);
             value = state.tonePresence.process(value);
-
-            // The bundled Megabite IR and custom IRs replace the algorithmic cab.
-            // Only cab bypass mode returns the post-EQ preamp directly.
-
             samples[i] = value;
         }
     }
@@ -373,14 +353,12 @@ void KottfarsAudioProcessor::getStateInformation(juce::MemoryBlock &destData)
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     copyXmlToBinary(*xml, destData);
 }
-
 void KottfarsAudioProcessor::setStateInformation(const void *data, int sizeInBytes)
 {
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, sizeInBytes));
     if (xml != nullptr && xml->hasTagName(parameters.state.getType()))
         parameters.replaceState(juce::ValueTree::fromXml(*xml));
 }
-
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter()
 {
     return new KottfarsAudioProcessor();
