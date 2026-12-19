@@ -1,5 +1,4 @@
 # Köttfärs - one-knob metal amp (VST3 project)
-
 A JUCE-based VST3/Standalone plugin project for Cubase 15 on Windows.
 
 ## Sound concept
