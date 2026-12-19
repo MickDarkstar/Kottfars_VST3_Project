@@ -38,12 +38,16 @@ private:
     juce::TextButton loadIrButton{"LOAD IR"};
     juce::TextButton resetIrButton{"RESET IR"};
     juce::TextButton bypassCabButton{"CAB BYPASS"};
+    juce::TextButton boostButton{"BOOST: ON"};
+    juce::TextButton pickupButton{"PICKUP: ACTIVE"};
     juce::TextButton aboutButton{"?"};
     bool aboutOverlayVisible = false;
     std::unique_ptr<juce::FileChooser> fileChooser;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> meatAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gateAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> outputAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> boostAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> pickupAttachment;
 
     void openIrChooser();
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KottfarsAudioProcessorEditor)

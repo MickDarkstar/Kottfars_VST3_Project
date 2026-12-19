@@ -59,7 +59,7 @@ void MetalKnobLookAndFeel::drawRotarySlider(juce::Graphics &g, int x, int y, int
 KottfarsAudioProcessorEditor::KottfarsAudioProcessorEditor(KottfarsAudioProcessor &p)
     : AudioProcessorEditor(&p), processor(p)
 {
-    setSize(400, 520);
+    setSize(400, 550);
     setResizable(false, false);
 
     auto styleLabel = [](juce::Label &label, const juce::String &text, float fontSize,
@@ -115,6 +115,33 @@ KottfarsAudioProcessorEditor::KottfarsAudioProcessorEditor(KottfarsAudioProcesso
         processor.parameters, "gate", gateSlider);
     outputAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
         processor.parameters, "output", outputSlider);
+
+    for (auto *toggle : {&boostButton, &pickupButton})
+    {
+        toggle->setClickingTogglesState(true);
+        toggle->setColour(juce::TextButton::buttonColourId, juce::Colour(0xff252629));
+        toggle->setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff38221e));
+        toggle->setColour(juce::TextButton::textColourOffId, juce::Colour(0xffa8a8aa));
+        toggle->setColour(juce::TextButton::textColourOnId, juce::Colour(0xffff6848));
+        toggle->setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        addAndMakeVisible(*toggle);
+    }
+
+    boostAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+        processor.parameters, "boost", boostButton);
+    pickupAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+        processor.parameters, "activePickup", pickupButton);
+
+    boostButton.onStateChange = [this]
+    {
+        boostButton.setButtonText(boostButton.getToggleState() ? "BOOST: ON" : "BOOST: OFF");
+    };
+    pickupButton.onStateChange = [this]
+    {
+        pickupButton.setButtonText(pickupButton.getToggleState() ? "PICKUP: ACTIVE" : "PICKUP: PASSIVE");
+    };
+    boostButton.onStateChange();
+    pickupButton.onStateChange();
 
     meatSlider.onValueChange = [this]
     {
@@ -194,7 +221,7 @@ void KottfarsAudioProcessorEditor::paint(juce::Graphics &g)
     g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(7.5f), 9.0f, 1.0f);
     g.setColour(juce::Colour(0xff222326));
     g.drawLine(28.0f, 79.0f, 372.0f, 79.0f, 1.0f);
-    g.drawLine(24.0f, 379.0f, 376.0f, 379.0f, 1.0f);
+    g.drawLine(24.0f, 402.0f, 376.0f, 402.0f, 1.0f);
 }
 
 void KottfarsAudioProcessorEditor::resized()
@@ -205,16 +232,18 @@ void KottfarsAudioProcessorEditor::resized()
     meatSlider.setBounds(90, 91, 220, 220);
     gainLabel.setBounds(24, 316, 352, 18);
     gainValueLabel.setBounds(24, 337, 352, 22);
-    gateLabel.setBounds(24, 394, 124, 16);
-    outputLabel.setBounds(157, 394, 88, 16);
-    gateSlider.setBounds(24, 420, 124, 36);
-    outputSlider.setBounds(157, 415, 88, 88);
-    loadIrButton.setBounds(257, 417, 119, 32);
-    resetIrButton.setBounds(257, 449, 119, 27);
-    bypassCabButton.setBounds(257, 481, 119, 27);
-    irStatusLabel.setBounds(252, 510, 129, 16);
+    boostButton.setBounds(28, 366, 166, 25);
+    pickupButton.setBounds(206, 366, 166, 25);
+    gateLabel.setBounds(24, 414, 124, 16);
+    outputLabel.setBounds(157, 414, 88, 16);
+    gateSlider.setBounds(24, 440, 124, 36);
+    outputSlider.setBounds(157, 435, 88, 88);
+    loadIrButton.setBounds(257, 428, 119, 28);
+    resetIrButton.setBounds(257, 459, 119, 25);
+    bypassCabButton.setBounds(257, 487, 119, 25);
+    irStatusLabel.setBounds(252, 515, 129, 16);
     aboutButton.setBounds(354, 18, 26, 22);
-    versionLabel.setBounds(20, 486, 120, 18);
+    versionLabel.setBounds(20, 512, 120, 18);
 }
 
 void KottfarsAudioProcessorEditor::paintOverChildren(juce::Graphics &g)

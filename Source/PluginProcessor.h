@@ -15,7 +15,7 @@ public:
 
     juce::AudioProcessorEditor *createEditor() override;
     bool hasEditor() const override { return true; }
-    const juce::String getName() const override { return juce::String::fromUTF8("K\xc3\xb6ttf\xc3\xa4rs"); }
+    const juce::String getName() const override { return juce::String::fromUTF8("K\xc3\xb6ttf\xc3\xa4rs 1.4.0"); }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -90,7 +90,8 @@ private:
         Biquad toneThump;
         Biquad tonePresence;
         // Modern metal: multi-stage saturation chain with even/odd harmonic balance
-        struct DistortionStage {
+        struct DistortionStage
+        {
             float drive;
             float mix;
         };
@@ -121,5 +122,7 @@ private:
     float gateReleaseCoeff = 0.0f;
     float lastMeatTarget = -1.0f;
     float lastOutputDb = -1000.0f;
+    bool lastBoostState = false;
+    bool lastActivePickupState = false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KottfarsAudioProcessor)
 };

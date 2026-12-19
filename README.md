@@ -28,6 +28,12 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --target Kottfars_VST3
 ```
 
+``` powershell: run both CMake commands so JUCE regenerates the new version string and plugin ID:
+
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release --target Kottfars_VST3 Kottfars_Standalone
+```
+
 The build is configured to copy the VST3 after build. If the copy step is not available in your environment, find `Kottfars.vst3` under `build/Kottfars_artefacts/Release/VST3/` and copy it to:
 
 `C:\Program Files\Common Files\VST3\`
