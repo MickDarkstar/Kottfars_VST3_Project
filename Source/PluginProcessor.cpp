@@ -68,28 +68,26 @@ namespace
                                      2.0 * ((amplitude - 1.0) - (amplitude + 1.0) * cosine),
                                      (amplitude + 1.0) - (amplitude - 1.0) * cosine - beta);
     }
-
     template <typename ChannelArray>
-    void updatePreEqFilters(double sampleRate, float meat, bool boostOn, bool activePickup,
+    void updatePreEqFilters(double sampleRate, float meat, float bite, bool boostOn, bool activePickup,
                             ChannelArray &channelArray)
     {
         // Boost ON = aggressive Fortin Grind / TS9 low-cut (175-210 Hz) to kill mud on low tunings
-        const float baseHpf = boostOn ? (175.0f + 35.0f * meat) : (110.0f + 30.0f * meat);
+        const float baseHpf = (boostOn ? 150.0f : 105.0f) + 30.0f * meat + 45.0f * bite;
         const float pickupHpfOffset = activePickup ? 15.0f : 0.0f;
-        const float hpfFreq = std::clamp(baseHpf + pickupHpfOffset, 110.0f, 225.0f);
-
+        const float hpfFreq = std::clamp(baseHpf + pickupHpfOffset, 105.0f, 235.0f);
         // Boost ON = +8.5 dB bite at 1.1 kHz for aggressive pick attack; OFF = +3.5 dB at 900 Hz
-        const float midFreq = boostOn ? 1100.0f : 900.0f;
-        const float midGainDb = boostOn ? 8.5f : 3.5f;
-        const float midQ = boostOn ? 1.5f : 1.2f;
+        const float midFreq = boostOn ? 1120.0f : 920.0f;
+        const float midGainDb = (boostOn ? 7.5f : 3.5f) + 2.0f * bite;
+        const float midQ = boostOn ? 1.55f : 1.25f;
 
         const auto hpfCoeffs = makeHighPass(sampleRate, hpfFreq, 0.70710678f);
         const auto midCoeffs = makePeak(sampleRate, midFreq, midGainDb, midQ);
 
-        // Active pickups have thicker low-mids; scoop 380 Hz slightly deeper when Active is selected
         const float scoopDb = activePickup ? -5.5f : -4.0f;
         const auto scoopCoeffs = makePeak(sampleRate, 380.0f, scoopDb, 1.15f);
-        const auto thumpCoeffs = makeLowShelf(sampleRate, 95.0f, 0.8f + 1.2f * meat);
+        const auto thumpCoeffs = makeLowShelf(sampleRate, 95.0f, 0.8f + 1.1f * meat);
+        const auto biteCoeffs = makePeak(sampleRate, 2100.0f, -1.0f + 5.5f * bite, 1.45f);
 
         for (auto &c : channelArray)
         {
@@ -97,6 +95,7 @@ namespace
             c.preMidBoost.setCoefficients(midCoeffs);
             c.toneScoop.setCoefficients(scoopCoeffs);
             c.toneThump.setCoefficients(thumpCoeffs);
+            c.toneBite.setCoefficients(biteCoeffs);
         }
     }
 
@@ -144,6 +143,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout KottfarsAudioProcessor::crea
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         "meat", juce::String::fromUTF8("K\xc3\xb6ttfaktor"),
         juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.62f));
+    layout.add(std::make_unique<juce::AudioParameterFloat>(
+        "bite", "Bite", juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.55f));
+
     layout.add(std::make_unique<juce::AudioParameterFloat>(
         "gate", "Gate", juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.75f));
     layout.add(std::make_unique<juce::AudioParameterFloat>(
@@ -221,6 +223,7 @@ void KottfarsAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     gateReleaseCoeff = std::exp(-1.0f / (static_cast<float>(sampleRate) * 0.025f));
 
     const auto initialMeat = parameters.getRawParameterValue("meat")->load();
+    const auto initialBite = parameters.getRawParameterValue("bite")->load();
     const auto initialOutputDb = parameters.getRawParameterValue("output")->load();
     const bool initialBoost = parameters.getRawParameterValue("boost")->load() > 0.5f;
     const bool initialActive = parameters.getRawParameterValue("activePickup")->load() > 0.5f;
@@ -229,17 +232,23 @@ void KottfarsAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
 
     meatSmoother.reset(oversampledRate, 0.02);
     meatSmoother.setCurrentAndTargetValue(initialMeat);
+    biteSmoother.reset(oversampledRate, 0.02);
+    biteSmoother.setCurrentAndTargetValue(initialBite);
     outputGainSmoother.reset(sampleRate, 0.04);
     outputGainSmoother.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(initialOutputDb));
+
     lastMeatTarget = initialMeat;
+    lastBiteTarget = initialBite;
     lastOutputDb = initialOutputDb;
+    lastBoostState = initialBoost;
+    lastActivePickupState = initialActive;
 
     for (auto &c : channel)
     {
         c = {};
         c.tonePresence.setCoefficients(makeHighShelf(sampleRate, 4300.0f, 4.0f));
     }
-    updatePreEqFilters(sampleRate, initialMeat, initialBoost, initialActive, channel);
+    updatePreEqFilters(sampleRate, initialMeat, initialBite, initialBoost, initialActive, channel);
 }
 void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &)
 {
@@ -250,6 +259,7 @@ void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce
     const int numChannels = juce::jmin(2, getTotalNumInputChannels());
     const int n = buffer.getNumSamples();
     const float meatTarget = parameters.getRawParameterValue("meat")->load();
+    const float biteTarget = parameters.getRawParameterValue("bite")->load();
     const float gateAmount = parameters.getRawParameterValue("gate")->load();
     const float outputDb = parameters.getRawParameterValue("output")->load();
     const int cabChoice = juce::jlimit(0, 2,
@@ -259,11 +269,14 @@ void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce
     const bool boostOn = parameters.getRawParameterValue("boost")->load() > 0.5f;
     const bool activePickup = parameters.getRawParameterValue("activePickup")->load() > 0.5f;
 
-    if (meatTarget != lastMeatTarget || boostOn != lastBoostState || activePickup != lastActivePickupState)
+    if (meatTarget != lastMeatTarget || biteTarget != lastBiteTarget ||
+        boostOn != lastBoostState || activePickup != lastActivePickupState)
     {
         meatSmoother.setTargetValue(meatTarget);
-        updatePreEqFilters(sr, meatTarget, boostOn, activePickup, channel);
+        biteSmoother.setTargetValue(biteTarget);
+        updatePreEqFilters(sr, meatTarget, biteTarget, boostOn, activePickup, channel);
         lastMeatTarget = meatTarget;
+        lastBiteTarget = biteTarget;
         lastBoostState = boostOn;
         lastActivePickupState = activePickup;
     }
@@ -318,6 +331,7 @@ void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce
     for (size_t sample = 0; sample < oversampledSamples; ++sample)
     {
         const float meat = meatSmoother.getNextValue();
+        const float bite = biteSmoother.getNextValue();
         const float aggression = boostOn ? 1.28f : 0.92f;
         const float stageDrives[4] = {
             (2.2f + 2.0f * meat) * aggression,
@@ -333,8 +347,10 @@ void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce
 
             for (int stage = 0; stage < 4; ++stage)
             {
-                const float biasedInput = value * stageDrives[stage] + stageBias;
-                value = std::tanh(biasedInput) - stageBiasOffset;
+                const float xIn = value * stageDrives[stage] + stageBias;
+                const float softTube = std::tanh(xIn) - stageBiasOffset;
+                const float hardCrunch = std::clamp(xIn / (1.0f + 0.35f * std::abs(xIn)), -0.92f, 0.92f) - stageBiasOffset;
+                value = softTube + bite * (hardCrunch - softTube);
 
                 auto &dc = s.dcBlocks[static_cast<size_t>(stage)];
                 const float dcBlocked = value - dc.previousInput + dcBlockCoeff * dc.previousOutput;
@@ -367,6 +383,7 @@ void KottfarsAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce
             float value = state.toneScoop.process(samples[i]);
             value = state.toneThump.process(value);
             value = state.tonePresence.process(value);
+            value = state.toneBite.process(value);
             samples[i] = value;
         }
     }

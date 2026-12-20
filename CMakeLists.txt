@@ -1,6 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Kottfars VERSION 1.4.0)
-
+project(Kottfars VERSION 1.4.1)
 include(FetchContent)
 FetchContent_Declare(JUCE
     GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
@@ -9,13 +8,13 @@ FetchContent_Declare(JUCE
 FetchContent_MakeAvailable(JUCE)
 
 juce_add_plugin(Kottfars
-    VERSION "1.4.0"
+    VERSION "1.4.1"
     COMPANY_NAME "Fehrm Audio"
     BUNDLE_ID "com.fehrmaudio.kottfars"
     PLUGIN_MANUFACTURER_CODE FhAu
-    PLUGIN_CODE Kt14
+    PLUGIN_CODE KtE1
     FORMATS VST3 Standalone
-    PRODUCT_NAME "Kottfars 1.4.0"
+    PRODUCT_NAME "Kottfars 1.4.1"
     DESCRIPTION "One-knob meaty metal amplifier"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE

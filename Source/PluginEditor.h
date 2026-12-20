@@ -24,10 +24,13 @@ private:
     KottfarsAudioProcessor &processor;
     MetalKnobLookAndFeel metalLookAndFeel;
     juce::Slider meatSlider;
+    juce::Slider biteSlider;
     juce::Slider gateSlider;
     juce::Slider outputSlider;
+
     juce::Label titleLabel;
     juce::Label subtitleLabel;
+    juce::Label biteLabel;
     juce::Label gainLabel;
     juce::Label gainValueLabel;
     juce::Label gateLabel;
@@ -46,6 +49,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> meatAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> gateAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> outputAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> biteAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> boostAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> pickupAttachment;
 

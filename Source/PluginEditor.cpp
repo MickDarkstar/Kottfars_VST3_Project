@@ -1,7 +1,7 @@
 #include "PluginEditor.h"
 
 #ifndef JucePlugin_VersionString
-#define JucePlugin_VersionString "1.1.1"
+#define JucePlugin_VersionString "1.4.1"
 #endif
 
 void MetalKnobLookAndFeel::drawRotarySlider(juce::Graphics &g, int x, int y, int width, int height,
@@ -78,6 +78,8 @@ KottfarsAudioProcessorEditor::KottfarsAudioProcessorEditor(KottfarsAudioProcesso
     styleLabel(gainLabel, juce::String::fromUTF8("K\xc3\xb6ttfaktor"),
                12.0f, juce::Colour(0xffd8d7d4), 0.08f);
     styleLabel(gainValueLabel, "62%", 14.0f, juce::Colour(0xffff6848), 0.04f);
+    styleLabel(biteLabel, "BITE", 9.0f, juce::Colour(0xffa8a8aa), 0.12f);
+    addAndMakeVisible(biteLabel);
     styleLabel(gateLabel, "GATE", 9.0f, juce::Colour(0xffa8a8aa), 0.12f);
     styleLabel(outputLabel, "OUTPUT", 9.0f, juce::Colour(0xffa8a8aa), 0.12f);
     styleLabel(sloganLabel, "One knob. Maximum meat.", 8.0f, juce::Colour(0xffb6a09a), 0.03f);
@@ -97,6 +99,13 @@ KottfarsAudioProcessorEditor::KottfarsAudioProcessorEditor(KottfarsAudioProcesso
     meatSlider.setLookAndFeel(&metalLookAndFeel);
     addAndMakeVisible(meatSlider);
 
+    biteSlider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+    biteSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+    biteSlider.setRotaryParameters(juce::MathConstants<float>::pi * 1.25f,
+                                   juce::MathConstants<float>::pi * 2.75f, true);
+    biteSlider.setLookAndFeel(&metalLookAndFeel);
+    addAndMakeVisible(biteSlider);
+
     gateSlider.setSliderStyle(juce::Slider::LinearHorizontal);
     gateSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
     gateSlider.setLookAndFeel(&metalLookAndFeel);
@@ -111,6 +120,8 @@ KottfarsAudioProcessorEditor::KottfarsAudioProcessorEditor(KottfarsAudioProcesso
 
     meatAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
         processor.parameters, "meat", meatSlider);
+    biteAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
+        processor.parameters, "bite", biteSlider);
     gateAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
         processor.parameters, "gate", gateSlider);
     outputAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
@@ -187,6 +198,7 @@ KottfarsAudioProcessorEditor::KottfarsAudioProcessorEditor(KottfarsAudioProcesso
 KottfarsAudioProcessorEditor::~KottfarsAudioProcessorEditor()
 {
     meatSlider.setLookAndFeel(nullptr);
+    biteSlider.setLookAndFeel(nullptr);
     gateSlider.setLookAndFeel(nullptr);
     outputSlider.setLookAndFeel(nullptr);
 }
@@ -234,16 +246,22 @@ void KottfarsAudioProcessorEditor::resized()
     gainValueLabel.setBounds(24, 337, 352, 22);
     boostButton.setBounds(28, 366, 166, 25);
     pickupButton.setBounds(206, 366, 166, 25);
-    gateLabel.setBounds(24, 414, 124, 16);
-    outputLabel.setBounds(157, 414, 88, 16);
-    gateSlider.setBounds(24, 440, 124, 36);
-    outputSlider.setBounds(157, 435, 88, 88);
-    loadIrButton.setBounds(257, 428, 119, 28);
-    resetIrButton.setBounds(257, 459, 119, 25);
-    bypassCabButton.setBounds(257, 487, 119, 25);
-    irStatusLabel.setBounds(252, 515, 129, 16);
     aboutButton.setBounds(354, 18, 26, 22);
     versionLabel.setBounds(20, 512, 120, 18);
+
+    gateLabel.setBounds(20, 414, 104, 16);
+    gateSlider.setBounds(20, 440, 104, 36);
+
+    biteLabel.setBounds(126, 414, 66, 16);
+    biteSlider.setBounds(126, 438, 66, 66);
+
+    outputLabel.setBounds(192, 414, 66, 16);
+    outputSlider.setBounds(192, 438, 66, 66);
+
+    loadIrButton.setBounds(264, 428, 114, 28);
+    resetIrButton.setBounds(264, 459, 114, 25);
+    bypassCabButton.setBounds(264, 487, 114, 25);
+    irStatusLabel.setBounds(260, 515, 122, 16);
 }
 
 void KottfarsAudioProcessorEditor::paintOverChildren(juce::Graphics &g)

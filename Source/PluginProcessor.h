@@ -15,7 +15,7 @@ public:
 
     juce::AudioProcessorEditor *createEditor() override;
     bool hasEditor() const override { return true; }
-    const juce::String getName() const override { return juce::String::fromUTF8("K\xc3\xb6ttf\xc3\xa4rs 1.4.0"); }
+    const juce::String getName() const override { return juce::String::fromUTF8("K\xc3\xb6ttf\xc3\xa4rs 1.4.1"); }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -89,6 +89,8 @@ private:
         Biquad toneScoop;
         Biquad toneThump;
         Biquad tonePresence;
+        Biquad toneBite;
+
         // Modern metal: multi-stage saturation chain with even/odd harmonic balance
         struct DistortionStage
         {
@@ -111,6 +113,7 @@ private:
     std::atomic<bool> resetConvolutionRequested{false};
     bool defaultIrLoaded{false};
     juce::SmoothedValue<float> meatSmoother;
+    juce::SmoothedValue<float> biteSmoother;
     juce::SmoothedValue<float> outputGainSmoother;
     double sr = 44100.0;
     float interstageLowPassCoeff = 0.0f;
@@ -121,6 +124,7 @@ private:
     float gateAttackCoeff = 0.0f;
     float gateReleaseCoeff = 0.0f;
     float lastMeatTarget = -1.0f;
+    float lastBiteTarget = -1.0f;
     float lastOutputDb = -1000.0f;
     bool lastBoostState = false;
     bool lastActivePickupState = false;
